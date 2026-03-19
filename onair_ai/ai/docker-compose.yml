@@ -1,0 +1,34 @@
+version: "3.8"
+
+services:
+  gateway:
+    build:
+      context: ./gateway
+    ports:
+      - "8000:8000"
+    environment:
+      - SIMILARITY_URL=http://similarity-agent:8007
+      # quality-agent를 gateway에서 URL로 읽어야 한다면 이런 식으로 추가할 수도 있음
+      # - QUALITY_URL=http://quality-agent:8008
+    depends_on:
+      - similarity-agent
+      - quality-agent   # 🔹 quality-agent도 의존성에 추가 (옵션이지만 추천)
+
+  similarity-agent:
+    build:
+      context: ./similarity-agent
+    ports:
+      - "8007:8007"
+
+  quality-agent:
+    build:               # 🔹 Dockerfile 있는 폴더
+      context: ./quality-agent
+    ports:
+      - "8008:8008"      # 필요하면 외부에서 접근, 내부 통신만 쓰면 생략 가능
+    environment:
+      - S3_BUCKET_NAME=onair-s3-storage-2025
+      - AWS_REGION=ap-northeast-2
+      - TMP_AUDIO_ROOT=/tmp/quality-audio
+      # EC2 IAM Role 안 쓰고 직접 액세스키 쓰면 아래도 필요
+      # - AWS_ACCESS_KEY_ID=...
+      # - AWS_SECRET_ACCESS_KEY=...

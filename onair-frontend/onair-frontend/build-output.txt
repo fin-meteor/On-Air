@@ -1,0 +1,21 @@
+
+> onair-frontend@0.0.0 build
+> tsc -b && vite build
+
+src/shared/components/ui/calendar.tsx(63,9): error TS2353: Object literal may only specify known properties, and 'IconLeft' does not exist in type 'Partial<CustomComponents>'.
+src/shared/components/ui/calendar.tsx(63,22): error TS7031: Binding element 'className' implicitly has an 'any' type.
+src/shared/components/ui/calendar.tsx(66,23): error TS7031: Binding element 'className' implicitly has an 'any' type.
+src/shared/components/ui/chart.tsx(109,3): error TS2339: Property 'payload' does not exist on type 'Omit<Props<ValueType, NameType>, PropertiesReadFromContext> & { active?: boolean | undefined; includeHidden?: boolean | undefined; ... 17 more ...; axisId?: AxisId | undefined; } & ClassAttributes<...> & HTMLAttributes<...> & { ...; }'.
+src/shared/components/ui/chart.tsx(114,3): error TS2339: Property 'label' does not exist on type 'Omit<Props<ValueType, NameType>, PropertiesReadFromContext> & { active?: boolean | undefined; includeHidden?: boolean | undefined; ... 17 more ...; axisId?: AxisId | undefined; } & ClassAttributes<...> & HTMLAttributes<...> & { ...; }'.
+src/shared/components/ui/chart.tsx(182,23): error TS7006: Parameter 'item' implicitly has an 'any' type.
+src/shared/components/ui/chart.tsx(182,29): error TS7006: Parameter 'index' implicitly has an 'any' type.
+src/shared/components/ui/chart.tsx(260,39): error TS2344: Type '"verticalAlign" | "payload"' does not satisfy the constraint '"string" | "method" | "filter" | "fill" | "values" | "children" | "to" | "style" | "clipPath" | "mask" | "path" | "className" | "key" | "name" | "type" | "suppressHydrationWarning" | ... 430 more ... | "onBBoxUpdate"'.
+  Type '"payload"' is not assignable to type '"string" | "method" | "filter" | "fill" | "values" | "children" | "to" | "style" | "clipPath" | "mask" | "path" | "className" | "key" | "name" | "type" | "suppressHydrationWarning" | ... 430 more ... | "onBBoxUpdate"'.
+src/shared/components/ui/chart.tsx(266,17): error TS2339: Property 'length' does not exist on type '{}'.
+src/shared/components/ui/chart.tsx(278,16): error TS2339: Property 'map' does not exist on type '{}'.
+src/shared/components/ui/chart.tsx(278,21): error TS7006: Parameter 'item' implicitly has an 'any' type.
+src/shared/components/ui/input-otp.tsx(4,43): error TS2307: Cannot find module 'input-otp' or its corresponding type declarations.
+src/shared/components/ui/input-otp.tsx(47,61): error TS2339: Property 'slots' does not exist on type '{}'.
+src/shared/components/ui/resizable.tsx(5,37): error TS2307: Cannot find module 'react-resizable-panels' or its corresponding type declarations.
+src/shared/components/ui/sonner.tsx(3,49): error TS2307: Cannot find module 'sonner' or its corresponding type declarations.
+src/test/utils.tsx(5,27): error TS2307: Cannot find module '@/styles/theme' or its corresponding type declarations.

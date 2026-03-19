@@ -1,0 +1,72 @@
+pipeline {
+  agent any
+
+  environment {
+    DOCKERHUB_USER = "psw0701"
+    SSH_CONFIG_NAME = "ec2-prod"
+  }
+
+  stages {
+    stage('Prepare') {
+      steps {
+        checkout scm
+        script {
+          env.SERVICE_NAME = "backend"
+          env.IMAGE_TAG = sh(returnStdout: true, script: "git rev-parse --short HEAD").trim()
+          echo "🚀 Building service: ${env.SERVICE_NAME}"
+          echo "🔖 Commit tag: ${env.IMAGE_TAG}"
+        }
+      }
+    }
+
+    stage('Build & Push Image') {
+      steps {
+        script {
+          def imageName = "${DOCKERHUB_USER}/${env.SERVICE_NAME}-server:${IMAGE_TAG}"
+          def latestTag = "${DOCKERHUB_USER}/${env.SERVICE_NAME}-server:latest"
+
+          echo "🛠 Building image from ./onair_backend/backend -> ${imageName}"
+
+          sh """
+            docker build -t ${imageName} -f ./onair_backend/Dockerfile ./onair_backend
+          """
+
+          withCredentials([usernamePassword(credentialsId: 'dockerhub-credentials',
+                                           usernameVariable: 'DOCKER_USER',
+                                           passwordVariable: 'DOCKER_TOKEN')]) {
+            sh """
+              echo \$DOCKER_TOKEN | docker login -u \$DOCKER_USER --password-stdin
+              docker push ${imageName}
+              docker tag ${imageName} ${latestTag}
+              docker push ${latestTag}
+            """
+          }
+        }
+      }
+    }
+
+    stage('Deploy to EC2') {
+      steps {
+        script {
+          def remoteCmd = """
+            cd /home/ubuntu/deploy || cd /home/ubuntu || true
+            sudo docker compose pull ${env.SERVICE_NAME} || true
+            sudo docker compose up -d ${env.SERVICE_NAME}
+          """
+          sshPublisher(publishers: [
+            sshPublisherDesc(
+              configName: SSH_CONFIG_NAME,
+              transfers: [sshTransfer(execCommand: remoteCmd)],
+              useWorkspaceInPromotion: false
+            )
+          ])
+        }
+      }
+    }
+  }
+
+  post {
+    success { echo "✅ ${env.SERVICE_NAME} pipeline succeeded! (${env.IMAGE_TAG})" }
+    failure { echo "❌ ${env.SERVICE_NAME} pipeline failed!" }
+  }
+}

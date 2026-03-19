@@ -1,0 +1,473 @@
+openapi: 3.0.3
+info:
+  title: AI Dubbing Results API
+  description: API for retrieving and exporting AI dubbing project results
+  version: 1.0.0
+  contact:
+    name: ON-AIR Team
+
+servers:
+  - url: http://localhost:8081/api
+    description: Development server
+  - url: https://api.onair.com/api
+    description: Production server
+
+paths:
+  /projects/{projectId}/results:
+    get:
+      summary: Get project results
+      description: Retrieve all dubbing results for a completed project
+      operationId: getProjectResults
+      tags:
+        - Results
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          description: Unique project identifier
+          schema:
+            type: string
+            example: proj_001
+      responses:
+        '200':
+          description: Project results retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectResultsResponse'
+              examples:
+                customProject:
+                  $ref: '#/components/examples/CustomProjectResults'
+                manualProject:
+                  $ref: '#/components/examples/ManualProjectResults'
+        '404':
+          description: Project not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+        - bearerAuth: []
+
+  /projects/{projectId}/results/{candidateId}/export/audio:
+    get:
+      summary: Export audio file
+      description: Download audio file in specified format
+      operationId: exportAudio
+      tags:
+        - Export
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: candidateId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: format
+          in: query
+          required: true
+          description: Audio file format
+          schema:
+            type: string
+            enum:
+              - mp3-128
+              - mp3-320
+              - wav
+              - flac
+            example: mp3-320
+      responses:
+        '200':
+          description: Audio file
+          content:
+            audio/mpeg:
+              schema:
+                type: string
+                format: binary
+            audio/wav:
+              schema:
+                type: string
+                format: binary
+            audio/flac:
+              schema:
+                type: string
+                format: binary
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+                example: attachment; filename="project_candidate_1234567890.mp3"
+        '404':
+          description: Candidate not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+        - bearerAuth: []
+
+  /projects/{projectId}/results/{candidateId}/export/script:
+    get:
+      summary: Export script file
+      description: Download script in specified format
+      operationId: exportScript
+      tags:
+        - Export
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: candidateId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: format
+          in: query
+          required: true
+          description: Script file format
+          schema:
+            type: string
+            enum:
+              - txt
+              - srt
+              - vtt
+              - json
+            example: srt
+      responses:
+        '200':
+          description: Script file
+          content:
+            text/plain:
+              schema:
+                type: string
+                example: "Hello, world! This is the transcript."
+            application/x-subrip:
+              schema:
+                type: string
+                example: |
+                  1
+                  00:00:00,000 --> 00:00:02,500
+                  Hello, world!
+            text/vtt:
+              schema:
+                type: string
+                example: |
+                  WEBVTT
+
+                  1
+                  00:00:00.000 --> 00:00:02.500
+                  Hello, world!
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScriptExportJSON'
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+                example: attachment; filename="project_candidate_1234567890.srt"
+        '404':
+          description: Candidate not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+        - bearerAuth: []
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    ProjectResultsResponse:
+      type: object
+      required:
+        - success
+        - data
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          $ref: '#/components/schemas/ProjectResults'
+        error:
+          $ref: '#/components/schemas/Error'
+
+    ProjectResults:
+      type: object
+      required:
+        - projectId
+        - projectName
+        - projectType
+        - completedAt
+        - topRecommendation
+        - candidates
+      properties:
+        projectId:
+          type: string
+          description: Unique project identifier
+          example: proj_001
+        projectName:
+          type: string
+          description: Project display name
+          minLength: 1
+          maxLength: 100
+          example: 애니메이션 더빙 프로젝트
+        projectType:
+          type: string
+          enum:
+            - manual
+            - custom
+          description: Type of dubbing workflow
+          example: custom
+        completedAt:
+          type: string
+          format: date-time
+          description: Timestamp when processing completed
+          example: '2025-01-30T14:30:00Z'
+        topRecommendation:
+          type: string
+          description: ID of the AI-recommended best candidate
+          example: cand_001
+        candidates:
+          type: array
+          description: List of all dubbing candidates
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/DubbingCandidate'
+
+    DubbingCandidate:
+      type: object
+      required:
+        - id
+        - name
+        - audioUrl
+        - script
+        - scores
+      properties:
+        id:
+          type: string
+          description: Unique candidate identifier
+          example: cand_001
+        name:
+          type: string
+          description: Candidate display name
+          minLength: 1
+          maxLength: 200
+          example: 번역 후보 1 - 높은 톤
+        audioUrl:
+          type: string
+          format: uri
+          description: URL to the audio file (CDN/server)
+          example: https://cdn.example.com/audio/cand_001.mp3
+        script:
+          type: string
+          description: Full generated script text
+          minLength: 1
+          example: 안녕하세요, 여러분! 오늘은 정말 멋진 날씨네요...
+        timestamps:
+          type: array
+          description: Timestamp segments for subtitles (optional)
+          items:
+            $ref: '#/components/schemas/TimestampSegment'
+        scores:
+          $ref: '#/components/schemas/EvaluationScores'
+        aiReview:
+          type: string
+          description: AI review summary (only for top recommendation)
+          minLength: 1
+          maxLength: 1000
+          example: 원본의 리듬을 거의 완벽하게 재현했으며...
+
+    TimestampSegment:
+      type: object
+      required:
+        - start
+        - end
+        - text
+      properties:
+        start:
+          type: number
+          format: double
+          description: Segment start time in seconds
+          minimum: 0
+          example: 0.0
+        end:
+          type: number
+          format: double
+          description: Segment end time in seconds
+          example: 2.5
+        text:
+          type: string
+          description: Text for this time segment
+          minLength: 1
+          example: 안녕하세요, 여러분!
+
+    EvaluationScores:
+      type: object
+      required:
+        - overall
+        - similarity
+        - mos
+        - wer
+      properties:
+        overall:
+          type: integer
+          description: Overall quality score (0-100)
+          minimum: 0
+          maximum: 100
+          example: 92
+        similarity:
+          type: integer
+          description: Prosody similarity percentage (0-100)
+          minimum: 0
+          maximum: 100
+          example: 95
+        mos:
+          type: number
+          format: double
+          description: Mean Opinion Score for audio quality (0-5)
+          minimum: 0
+          maximum: 5
+          example: 4.5
+        wer:
+          type: integer
+          description: Word Error Rate accuracy percentage (0-100, higher is better)
+          minimum: 0
+          maximum: 100
+          example: 98
+
+    ScriptExportJSON:
+      type: object
+      required:
+        - fullScript
+        - segments
+        - generatedAt
+      properties:
+        fullScript:
+          type: string
+          description: Complete script text
+          example: 안녕하세요, 여러분! 오늘은 정말 멋진 날씨네요...
+        segments:
+          type: array
+          description: Timestamp segments
+          items:
+            $ref: '#/components/schemas/TimestampSegment'
+        generatedAt:
+          type: string
+          format: date-time
+          description: Export timestamp
+          example: '2025-01-30T15:00:00Z'
+
+    ErrorResponse:
+      type: object
+      required:
+        - success
+        - error
+      properties:
+        success:
+          type: boolean
+          example: false
+        error:
+          $ref: '#/components/schemas/Error'
+
+    Error:
+      type: object
+      required:
+        - code
+        - message
+      properties:
+        code:
+          type: string
+          description: Error code
+          example: PROJECT_NOT_FOUND
+        message:
+          type: string
+          description: Human-readable error message
+          example: The requested project could not be found
+
+  examples:
+    CustomProjectResults:
+      summary: Custom dubbing project with multiple candidates
+      value:
+        success: true
+        data:
+          projectId: proj_custom_001
+          projectName: 애니메이션 더빙 프로젝트
+          projectType: custom
+          completedAt: '2025-01-30T14:30:00Z'
+          topRecommendation: cand_001
+          candidates:
+            - id: cand_001
+              name: 번역 후보 1 - 높은 톤
+              audioUrl: https://cdn.example.com/audio/cand_001.mp3
+              script: 안녕하세요, 여러분! 오늘은 정말 멋진 날씨네요...
+              timestamps:
+                - start: 0.0
+                  end: 2.5
+                  text: 안녕하세요, 여러분!
+                - start: 2.5
+                  end: 5.0
+                  text: 오늘은 정말 멋진 날씨네요.
+              scores:
+                overall: 92
+                similarity: 95
+                mos: 4.5
+                wer: 98
+              aiReview: 원본의 리듬을 거의 완벽하게 재현했으며...
+            - id: cand_002
+              name: 번역 후보 2 - 자연스러운 톤
+              audioUrl: https://cdn.example.com/audio/cand_002.mp3
+              script: 여러분 안녕하세요! 오늘 날씨가 참 좋네요...
+              timestamps:
+                - start: 0.0
+                  end: 2.0
+                  text: 여러분 안녕하세요!
+              scores:
+                overall: 88
+                similarity: 90
+                mos: 4.3
+                wer: 96
+
+    ManualProjectResults:
+      summary: Manual dubbing project with single candidate
+      value:
+        success: true
+        data:
+          projectId: proj_manual_001
+          projectName: 프레젠테이션 영상 더빙
+          projectType: manual
+          completedAt: '2025-01-30T10:15:00Z'
+          topRecommendation: cand_auto
+          candidates:
+            - id: cand_auto
+              name: 자동 생성 결과
+              audioUrl: https://cdn.example.com/audio/manual_001.mp3
+              script: Good morning everyone. Today we will discuss...
+              scores:
+                overall: 85
+                similarity: 88
+                mos: 4.0
+                wer: 94
+              aiReview: 전반적으로 우수한 품질입니다...
+
+tags:
+  - name: Results
+    description: Project results retrieval
+  - name: Export
+    description: File export operations

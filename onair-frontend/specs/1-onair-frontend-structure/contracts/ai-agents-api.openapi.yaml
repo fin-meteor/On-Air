@@ -1,0 +1,387 @@
+openapi: 3.0.3
+
+info:
+  title: ON-AIR AI Agents API
+  version: 1.0.0
+  description: |
+    ON-AIR 플랫폼의 AI 에이전트 API 스펙입니다.
+
+    **Note**:
+    - 각 에이전트는 독립적인 FastAPI 서비스입니다.
+    - 프론트엔드는 이 API를 직접 호출하지 않고, 백엔드가 오케스트레이션합니다.
+    - 이 스펙은 참조용입니다 (FE 개발 시 직접 사용하지 않음).
+
+  contact:
+    name: ON-AIR Team
+
+servers:
+  - url: http://localhost:8008
+    description: Quality Agent (local)
+
+tags:
+  - name: quality
+    description: 품질 평가 에이전트 (MOS, WER)
+  - name: whisper
+    description: STT 에이전트 (음성 → 텍스트)
+  - name: translation
+    description: 번역 에이전트 (다중 후보 생성)
+  - name: similarity
+    description: 유사도 평가 에이전트 (Prosody 비교)
+
+paths:
+  # ============================================================
+  # Quality Agent (Port 8008)
+  # ============================================================
+  /evaluate/quality:
+    post:
+      tags: [quality]
+      summary: 전체 품질 평가 (MOS + WER)
+      operationId: evaluateQuality
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [audioPath, referencePath]
+              properties:
+                audioPath:
+                  type: string
+                  description: 평가 대상 오디오 파일 경로
+                  example: /path/to/generated_audio.wav
+                referencePath:
+                  type: string
+                  description: 원본 텍스트 파일 경로
+                  example: /path/to/reference.txt
+      responses:
+        '200':
+          description: 평가 완료
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  mos:
+                    type: number
+                    minimum: 1
+                    maximum: 5
+                    example: 4.2
+                  wer:
+                    type: number
+                    minimum: 0
+                    maximum: 100
+                    example: 12.5
+                  cer:
+                    type: number
+                    minimum: 0
+                    maximum: 100
+                    example: 8.3
+
+  /evaluate/quality/upload:
+    post:
+      tags: [quality]
+      summary: 업로드 기반 품질 평가
+      operationId: evaluateQualityUpload
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [audio, reference]
+              properties:
+                audio:
+                  type: string
+                  format: binary
+                reference:
+                  type: string
+                  format: binary
+      responses:
+        '200':
+          description: 평가 완료
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  mos:
+                    type: number
+                  wer:
+                    type: number
+                  cer:
+                    type: number
+
+  /evaluate/mos:
+    post:
+      tags: [quality]
+      summary: MOS만 평가
+      operationId: evaluateMos
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [audioPath]
+              properties:
+                audioPath:
+                  type: string
+      responses:
+        '200':
+          description: MOS 평가 완료
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  mos:
+                    type: number
+                    example: 4.2
+
+  /evaluate/wer:
+    post:
+      tags: [quality]
+      summary: WER만 평가
+      operationId: evaluateWer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [audioPath, referencePath]
+              properties:
+                audioPath:
+                  type: string
+                referencePath:
+                  type: string
+      responses:
+        '200':
+          description: WER 평가 완료
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  wer:
+                    type: number
+                  cer:
+                    type: number
+
+  /health:
+    get:
+      tags: [quality]
+      summary: 헬스체크
+      operationId: healthCheck
+      responses:
+        '200':
+          description: 정상 작동 중
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: healthy
+
+  # ============================================================
+  # Whisper Agent
+  # ============================================================
+  /transcription:
+    post:
+      tags: [whisper]
+      summary: 음성 → 텍스트 변환 (STT)
+      operationId: transcribe
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: 음성 파일 (WAV, MP3, etc.)
+                model:
+                  type: string
+                  enum: [small, large-v3]
+                  default: large-v3
+                language:
+                  type: string
+                  example: ko
+                  description: 언어 코드 (선택 사항, 자동 감지)
+      responses:
+        '200':
+          description: 변환 완료
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  text:
+                    type: string
+                    example: 안녕하세요. 오늘은 날씨가 좋습니다.
+                  language:
+                    type: string
+                    example: ko
+                  segments:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        start:
+                          type: number
+                        end:
+                          type: number
+                        text:
+                          type: string
+
+  # ============================================================
+  # Translation Agent
+  # ============================================================
+  /translate:
+    post:
+      tags: [translation]
+      summary: 다중 번역 후보 생성
+      operationId: translate
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text, sourceLanguage, targetLanguage]
+              properties:
+                text:
+                  type: string
+                  example: Hello, how are you?
+                sourceLanguage:
+                  type: string
+                  example: en
+                targetLanguage:
+                  type: string
+                  example: ko
+                styles:
+                  type: array
+                  items:
+                    type: string
+                    enum: [literal, natural, concise]
+                  default: [literal, natural, concise]
+      responses:
+        '200':
+          description: 번역 완료
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  translations:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        style:
+                          type: string
+                          example: natural
+                        text:
+                          type: string
+                          example: 안녕하세요, 어떻게 지내세요?
+
+  /translate/feedback:
+    post:
+      tags: [translation]
+      summary: 피드백 기반 재번역
+      operationId: translateWithFeedback
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [originalText, previousTranslation, feedback]
+              properties:
+                originalText:
+                  type: string
+                previousTranslation:
+                  type: string
+                feedback:
+                  type: string
+                  example: 더 자연스럽게 번역해주세요
+                targetLanguage:
+                  type: string
+      responses:
+        '200':
+          description: 재번역 완료
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  text:
+                    type: string
+
+  # ============================================================
+  # Similarity Agent
+  # ============================================================
+  /evaluate/similarity:
+    post:
+      tags: [similarity]
+      summary: 운율 유사도 평가
+      operationId: evaluateSimilarity
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sourceAudioPath, targetAudioPath]
+              properties:
+                sourceAudioPath:
+                  type: string
+                  description: 원본 음성 파일 경로
+                targetAudioPath:
+                  type: string
+                  description: 더빙 음성 파일 경로
+      responses:
+        '200':
+          description: 유사도 평가 완료
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  overall:
+                    type: number
+                    minimum: 0
+                    maximum: 100
+                    example: 78.5
+                    description: 전체 유사도 점수
+                  pause:
+                    type: number
+                    example: 82.3
+                    description: Pause 유사도 (가중치 0.3)
+                  speakingRate:
+                    type: number
+                    example: 75.1
+                    description: Speaking rate 유사도 (가중치 0.3)
+                  pitch:
+                    type: number
+                    example: 80.2
+                    description: Pitch 유사도 (가중치 0.2)
+                  energy:
+                    type: number
+                    example: 76.8
+                    description: Energy 유사도 (가중치 0.2)
+
+components:
+  schemas:
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+        detail:
+          type: string

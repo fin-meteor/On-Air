@@ -1,0 +1,1 @@
+export { ManualDubbingPage } from './pages/ManualDubbingPage';

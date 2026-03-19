@@ -1,0 +1,15 @@
+package com.senseaition.backend.result.dto;
+
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+public class ScoreDto {
+    private int overall;
+    private int similarity;
+    private double mos;
+    private int wer;
+}

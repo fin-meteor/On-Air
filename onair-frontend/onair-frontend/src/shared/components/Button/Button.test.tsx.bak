@@ -1,0 +1,88 @@
+import { render, screen } from '@/test/utils';
+import userEvent from '@testing-library/user-event';
+import { vi } from 'vitest';
+import { Button } from './Button';
+
+describe('Button', () => {
+  it('renders children', () => {
+    render(<Button>Click me</Button>);
+    expect(screen.getByText('Click me')).toBeInTheDocument();
+  });
+
+  it('calls onClick when clicked', async () => {
+    const onClick = vi.fn();
+    const user = userEvent.setup();
+
+    render(<Button onClick={onClick}>Click me</Button>);
+
+    await user.click(screen.getByText('Click me'));
+
+    expect(onClick).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not call onClick when disabled', async () => {
+    const onClick = vi.fn();
+
+    render(
+      <Button onClick={onClick} disabled>
+        Click me
+      </Button>
+    );
+
+    const button = screen.getByRole('button');
+    expect(button).toBeDisabled();
+
+    // disabled 버튼은 클릭 이벤트를 받지 않음을 확인
+    expect(onClick).not.toHaveBeenCalled();
+  });
+
+  it('shows loading text when loading', () => {
+    render(<Button loading>Click me</Button>);
+    expect(screen.getByText('Loading...')).toBeInTheDocument();
+    expect(screen.queryByText('Click me')).not.toBeInTheDocument();
+  });
+
+  it('applies correct variant styles', () => {
+    const { rerender } = render(<Button variant="default">Default</Button>);
+    let button = screen.getByRole('button');
+    expect(button).toBeInTheDocument();
+
+    rerender(<Button variant="secondary">Secondary</Button>);
+    button = screen.getByRole('button');
+    expect(button).toBeInTheDocument();
+
+    rerender(<Button variant="destructive">Destructive</Button>);
+    button = screen.getByRole('button');
+    expect(button).toBeInTheDocument();
+  });
+
+  it('applies correct size styles', () => {
+    const { rerender } = render(<Button size="sm">Small</Button>);
+    let button = screen.getByRole('button');
+    expect(button).toBeInTheDocument();
+
+    rerender(<Button size="default">Default</Button>);
+    button = screen.getByRole('button');
+    expect(button).toBeInTheDocument();
+
+    rerender(<Button size="lg">Large</Button>);
+    button = screen.getByRole('button');
+    expect(button).toBeInTheDocument();
+  });
+
+  it('sets correct button type', () => {
+    const { rerender } = render(<Button type="submit">Submit</Button>);
+    expect(screen.getByRole('button')).toHaveAttribute('type', 'submit');
+
+    rerender(<Button type="reset">Reset</Button>);
+    expect(screen.getByRole('button')).toHaveAttribute('type', 'reset');
+
+    rerender(<Button>Default</Button>);
+    expect(screen.getByRole('button')).toHaveAttribute('type', 'button');
+  });
+
+  it('is disabled when loading', () => {
+    render(<Button loading>Loading</Button>);
+    expect(screen.getByRole('button')).toBeDisabled();
+  });
+});

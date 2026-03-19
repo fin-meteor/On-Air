@@ -1,0 +1,7 @@
+# FastAPI 서버 구동을 위한 필수 패키지
+fastapi==0.109.2
+uvicorn==0.27.1
+
+pydantic_settings==2.12.0
+httpx==0.28.1
+boto3==1.40.74

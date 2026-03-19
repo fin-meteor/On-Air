@@ -1,0 +1,14 @@
+# FastAPI 서버 구동을 위한 필수 패키지
+fastapi==0.109.2
+uvicorn==0.27.1
+
+# Prosody 유사도 계산을 위한 핵심 패키지
+numpy==1.24.4
+scipy==1.10.1
+fastdtw==0.3.4
+
+#s3 연결
+boto3==1.40.72
+python-dotenv==1.2.1
+
+loguru==0.7.2

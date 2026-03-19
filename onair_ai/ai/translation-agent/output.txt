@@ -1,0 +1,9 @@
+1 (gpt-4o-mini):
+Could you read my fortune for me? How could I possibly become a king? Hurry and tell me, am I destined to be a king or not?
+
+2 (gpt-4o-mini):
+Could you take a look at my fortune? How is it that I might become a king? Go ahead and tell me, am I destined to be king?
+
+3 (gpt-4o-mini):
+Can you read my fortune? Am I destined to be a king? Tell me, will I become a king?
+

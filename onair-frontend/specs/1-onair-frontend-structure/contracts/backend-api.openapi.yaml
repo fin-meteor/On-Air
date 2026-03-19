@@ -1,0 +1,1009 @@
+openapi: 3.0.3
+
+info:
+  title: ON-AIR Backend API
+  version: 1.0.0
+  description: |
+    ON-AIR 플랫폼의 백엔드 REST API 스펙입니다.
+
+    **Base URL**: `http://localhost:8081/api`
+
+    **인증**: JWT Bearer Token (Authorization 헤더)
+
+    **Note**: 이 문서는 FE/BE 간 API 계약서입니다. 백엔드 구현 시 이 스펙을 참조하되, 필요 시 수정 가능합니다.
+
+  contact:
+    name: ON-AIR Team
+
+servers:
+  - url: http://localhost:8081/api
+    description: Local development
+  - url: https://api.onair.ai
+    description: Production
+
+tags:
+  - name: auth
+    description: 사용자 인증 및 토큰 관리
+  - name: projects
+    description: 프로젝트 CRUD
+  - name: workflows
+    description: 워크플로우 관리 및 실행
+  - name: media
+    description: 미디어 파일 업로드/다운로드
+  - name: agents
+    description: AI 에이전트 정보 조회
+  - name: evaluations
+    description: 평가 결과 조회
+
+security:
+  - BearerAuth: []
+
+paths:
+  # ============================================================
+  # Authentication
+  # ============================================================
+  /auth/login:
+    post:
+      tags: [auth]
+      summary: 로그인
+      operationId: login
+      security: [] # 인증 불필요
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email:
+                  type: string
+                  format: email
+                  example: user@example.com
+                password:
+                  type: string
+                  format: password
+                  example: password123
+      responses:
+        '200':
+          description: 로그인 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /auth/refresh:
+    post:
+      tags: [auth]
+      summary: 액세스 토큰 갱신
+      operationId: refreshToken
+      security: [] # Refresh Token은 body로 전달
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refreshToken]
+              properties:
+                refreshToken:
+                  type: string
+                  example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+      responses:
+        '200':
+          description: 토큰 갱신 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tokens'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /auth/logout:
+    post:
+      tags: [auth]
+      summary: 로그아웃
+      operationId: logout
+      responses:
+        '204':
+          description: 로그아웃 성공
+
+  # ============================================================
+  # Projects
+  # ============================================================
+  /projects:
+    get:
+      tags: [projects]
+      summary: 프로젝트 목록 조회
+      operationId: getProjects
+      parameters:
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/ProjectStatus'
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 0
+        - name: size
+          in: query
+          schema:
+            type: integer
+            default: 20
+        - name: sort
+          in: query
+          schema:
+            type: string
+            default: createdAt,desc
+      responses:
+        '200':
+          description: 프로젝트 목록
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  content:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Project'
+                  page:
+                    type: integer
+                  totalPages:
+                    type: integer
+                  totalElements:
+                    type: integer
+
+    post:
+      tags: [projects]
+      summary: 프로젝트 생성
+      operationId: createProject
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, sourceMediaId]
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+                  example: My Dubbing Project
+                description:
+                  type: string
+                  maxLength: 500
+                  example: A project for dubbing a tutorial video
+                sourceMediaId:
+                  type: string
+                  format: uuid
+                  example: 550e8400-e29b-41d4-a716-446655440000
+      responses:
+        '201':
+          description: 프로젝트 생성 완료
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Project'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /projects/{projectId}:
+    get:
+      tags: [projects]
+      summary: 프로젝트 상세 조회
+      operationId: getProject
+      parameters:
+        - $ref: '#/components/parameters/ProjectId'
+      responses:
+        '200':
+          description: 프로젝트 상세
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Project'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    patch:
+      tags: [projects]
+      summary: 프로젝트 수정
+      operationId: updateProject
+      parameters:
+        - $ref: '#/components/parameters/ProjectId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                description:
+                  type: string
+                status:
+                  $ref: '#/components/schemas/ProjectStatus'
+      responses:
+        '200':
+          description: 프로젝트 수정 완료
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Project'
+
+    delete:
+      tags: [projects]
+      summary: 프로젝트 삭제
+      operationId: deleteProject
+      parameters:
+        - $ref: '#/components/parameters/ProjectId'
+      responses:
+        '204':
+          description: 삭제 완료
+
+  # ============================================================
+  # Workflows
+  # ============================================================
+  /projects/{projectId}/workflows:
+    get:
+      tags: [workflows]
+      summary: 프로젝트의 워크플로우 목록
+      operationId: getWorkflowsByProject
+      parameters:
+        - $ref: '#/components/parameters/ProjectId'
+      responses:
+        '200':
+          description: 워크플로우 목록
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Workflow'
+
+    post:
+      tags: [workflows]
+      summary: 워크플로우 생성
+      operationId: createWorkflow
+      parameters:
+        - $ref: '#/components/parameters/ProjectId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, type]
+              properties:
+                name:
+                  type: string
+                  example: My Custom Workflow
+                type:
+                  $ref: '#/components/schemas/WorkflowType'
+                graph:
+                  $ref: '#/components/schemas/WorkflowGraph'
+      responses:
+        '201':
+          description: 워크플로우 생성 완료
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Workflow'
+
+  /workflows/{workflowId}:
+    get:
+      tags: [workflows]
+      summary: 워크플로우 상세 조회
+      operationId: getWorkflow
+      parameters:
+        - $ref: '#/components/parameters/WorkflowId'
+      responses:
+        '200':
+          description: 워크플로우 상세
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Workflow'
+
+    patch:
+      tags: [workflows]
+      summary: 워크플로우 수정
+      operationId: updateWorkflow
+      parameters:
+        - $ref: '#/components/parameters/WorkflowId'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                graph:
+                  $ref: '#/components/schemas/WorkflowGraph'
+      responses:
+        '200':
+          description: 수정 완료
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Workflow'
+
+  /workflows/{workflowId}/execute:
+    post:
+      tags: [workflows]
+      summary: 워크플로우 실행
+      operationId: executeWorkflow
+      parameters:
+        - $ref: '#/components/parameters/WorkflowId'
+      responses:
+        '202':
+          description: 실행 시작됨 (비동기)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  workflowId:
+                    type: string
+                  status:
+                    type: string
+                    example: running
+                  message:
+                    type: string
+                    example: Workflow execution started
+
+  /workflows/{workflowId}/status:
+    get:
+      tags: [workflows]
+      summary: 워크플로우 실행 상태 조회
+      operationId: getWorkflowStatus
+      parameters:
+        - $ref: '#/components/parameters/WorkflowId'
+      responses:
+        '200':
+          description: 실행 상태
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    $ref: '#/components/schemas/WorkflowStatus'
+                  progress:
+                    type: integer
+                    minimum: 0
+                    maximum: 100
+                    example: 45
+                  currentNode:
+                    type: string
+                    example: translation_node_1
+
+  /workflows/{workflowId}/results:
+    get:
+      tags: [workflows]
+      summary: 워크플로우 실행 결과 조회
+      operationId: getWorkflowResults
+      parameters:
+        - $ref: '#/components/parameters/WorkflowId'
+      responses:
+        '200':
+          description: 실행 결과
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkflowResult'
+
+  # ============================================================
+  # Media
+  # ============================================================
+  /media/upload:
+    post:
+      tags: [media]
+      summary: 미디어 파일 업로드
+      operationId: uploadMedia
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '201':
+          description: 업로드 완료
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MediaFile'
+        '413':
+          description: 파일 크기 초과 (Max 100MB)
+
+  /media/{mediaId}:
+    get:
+      tags: [media]
+      summary: 미디어 파일 다운로드
+      operationId: downloadMedia
+      parameters:
+        - name: mediaId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: 파일 스트림
+          content:
+            audio/*:
+              schema:
+                type: string
+                format: binary
+            video/*:
+              schema:
+                type: string
+                format: binary
+
+  # ============================================================
+  # Agents
+  # ============================================================
+  /agents:
+    get:
+      tags: [agents]
+      summary: 사용 가능한 에이전트 목록
+      operationId: getAgents
+      responses:
+        '200':
+          description: 에이전트 목록
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Agent'
+
+  /agents/{agentId}/health:
+    get:
+      tags: [agents]
+      summary: 에이전트 헬스체크
+      operationId: getAgentHealth
+      parameters:
+        - name: agentId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 에이전트 상태
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    $ref: '#/components/schemas/AgentStatus'
+                  endpoint:
+                    type: string
+                  lastChecked:
+                    type: string
+                    format: date-time
+
+  # ============================================================
+  # Evaluations
+  # ============================================================
+  /workflows/{workflowId}/evaluations:
+    get:
+      tags: [evaluations]
+      summary: 워크플로우의 평가 결과 목록
+      operationId: getEvaluations
+      parameters:
+        - $ref: '#/components/parameters/WorkflowId'
+        - name: type
+          in: query
+          schema:
+            $ref: '#/components/schemas/EvaluationType'
+      responses:
+        '200':
+          description: 평가 결과 목록
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/EvaluationResult'
+
+# ============================================================
+# Components
+# ============================================================
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    ProjectId:
+      name: projectId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+    WorkflowId:
+      name: workflowId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+  schemas:
+    # Auth
+    LoginResponse:
+      type: object
+      required: [user, tokens]
+      properties:
+        user:
+          $ref: '#/components/schemas/User'
+        tokens:
+          $ref: '#/components/schemas/Tokens'
+
+    Tokens:
+      type: object
+      required: [accessToken, refreshToken]
+      properties:
+        accessToken:
+          type: string
+          example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+        refreshToken:
+          type: string
+          example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+
+    User:
+      type: object
+      required: [id, email, username, role, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        username:
+          type: string
+        role:
+          $ref: '#/components/schemas/UserRole'
+        avatarUrl:
+          type: string
+          format: uri
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        lastLoginAt:
+          type: string
+          format: date-time
+          nullable: true
+
+    UserRole:
+      type: string
+      enum: [user, admin]
+
+    # Project
+    Project:
+      type: object
+      required: [id, name, sourceMedia, status, createdAt, updatedAt, owner, workflowCount]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        sourceMedia:
+          $ref: '#/components/schemas/MediaFile'
+        status:
+          $ref: '#/components/schemas/ProjectStatus'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        owner:
+          $ref: '#/components/schemas/User'
+        workflowCount:
+          type: integer
+
+    ProjectStatus:
+      type: string
+      enum: [draft, processing, completed, failed, archived]
+
+    # Workflow
+    Workflow:
+      type: object
+      required: [id, projectId, name, type, status, progress, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        projectId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        type:
+          $ref: '#/components/schemas/WorkflowType'
+        graph:
+          $ref: '#/components/schemas/WorkflowGraph'
+          nullable: true
+        status:
+          $ref: '#/components/schemas/WorkflowStatus'
+        progress:
+          type: integer
+          minimum: 0
+          maximum: 100
+        createdAt:
+          type: string
+          format: date-time
+        executedAt:
+          type: string
+          format: date-time
+          nullable: true
+        completedAt:
+          type: string
+          format: date-time
+          nullable: true
+        results:
+          $ref: '#/components/schemas/WorkflowResult'
+          nullable: true
+
+    WorkflowType:
+      type: string
+      enum: [manual, custom]
+
+    WorkflowStatus:
+      type: string
+      enum: [idle, running, paused, completed, failed, cancelled]
+
+    WorkflowGraph:
+      type: object
+      required: [nodes, edges]
+      properties:
+        nodes:
+          type: array
+          items:
+            $ref: '#/components/schemas/WorkflowNode'
+        edges:
+          type: array
+          items:
+            $ref: '#/components/schemas/WorkflowEdge'
+
+    WorkflowNode:
+      type: object
+      required: [id, type, position]
+      properties:
+        id:
+          type: string
+        type:
+          $ref: '#/components/schemas/AgentType'
+        position:
+          type: object
+          required: [x, y]
+          properties:
+            x:
+              type: number
+            y:
+              type: number
+        data:
+          type: object
+          additionalProperties: true
+        status:
+          $ref: '#/components/schemas/NodeExecutionStatus'
+
+    WorkflowEdge:
+      type: object
+      required: [id, source, target]
+      properties:
+        id:
+          type: string
+        source:
+          type: string
+        target:
+          type: string
+        sourceHandle:
+          type: string
+        targetHandle:
+          type: string
+
+    NodeExecutionStatus:
+      type: string
+      enum: [pending, running, success, error]
+
+    WorkflowResult:
+      type: object
+      properties:
+        outputs:
+          type: array
+          items:
+            $ref: '#/components/schemas/MediaFile'
+        evaluations:
+          type: array
+          items:
+            $ref: '#/components/schemas/EvaluationResult'
+        logs:
+          type: array
+          items:
+            type: object
+            properties:
+              timestamp:
+                type: string
+                format: date-time
+              level:
+                type: string
+                enum: [info, warning, error]
+              message:
+                type: string
+
+    # Media
+    MediaFile:
+      type: object
+      required: [id, filename, url, mimeType, size, uploadedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        filename:
+          type: string
+        url:
+          type: string
+          format: uri
+        mimeType:
+          type: string
+          example: audio/mpeg
+        size:
+          type: integer
+          description: File size in bytes
+        duration:
+          type: number
+          nullable: true
+          description: Duration in seconds (audio/video only)
+        uploadedAt:
+          type: string
+          format: date-time
+
+    # Agent
+    Agent:
+      type: object
+      required: [id, name, type, description, inputs, outputs, parameters, status, endpoint]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        type:
+          $ref: '#/components/schemas/AgentType'
+        description:
+          type: string
+        inputs:
+          type: array
+          items:
+            $ref: '#/components/schemas/AgentPort'
+        outputs:
+          type: array
+          items:
+            $ref: '#/components/schemas/AgentPort'
+        parameters:
+          type: array
+          items:
+            $ref: '#/components/schemas/AgentParameter'
+        status:
+          $ref: '#/components/schemas/AgentStatus'
+        endpoint:
+          type: string
+          format: uri
+
+    AgentType:
+      type: string
+      enum:
+        - audio_separation
+        - whisper
+        - prosody_extract
+        - translation
+        - tts
+        - similarity
+        - quality
+        - review
+
+    AgentStatus:
+      type: string
+      enum: [online, offline, error]
+
+    AgentPort:
+      type: object
+      required: [id, name, type, required]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        type:
+          type: string
+          enum: [audio, text, json, metadata]
+        required:
+          type: boolean
+
+    AgentParameter:
+      type: object
+      required: [id, name, type, defaultValue]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        type:
+          type: string
+          enum: [string, number, boolean, select]
+        defaultValue:
+          oneOf:
+            - type: string
+            - type: number
+            - type: boolean
+        options:
+          type: array
+          items:
+            type: object
+            properties:
+              label:
+                type: string
+              value:
+                oneOf:
+                  - type: string
+                  - type: number
+                  - type: boolean
+        validation:
+          type: object
+          properties:
+            min:
+              type: number
+            max:
+              type: number
+            pattern:
+              type: string
+
+    # Evaluation
+    EvaluationResult:
+      type: object
+      required: [id, workflowId, outputFileId, type, score, metrics, evaluatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        workflowId:
+          type: string
+          format: uuid
+        outputFileId:
+          type: string
+          format: uuid
+        type:
+          $ref: '#/components/schemas/EvaluationType'
+        score:
+          type: number
+          minimum: 0
+          maximum: 100
+        metrics:
+          oneOf:
+            - $ref: '#/components/schemas/QualityMetrics'
+            - $ref: '#/components/schemas/SimilarityMetrics'
+        evaluatedAt:
+          type: string
+          format: date-time
+
+    EvaluationType:
+      type: string
+      enum: [quality, similarity]
+
+    QualityMetrics:
+      type: object
+      required: [mos, wer, cer]
+      properties:
+        mos:
+          type: number
+          minimum: 1
+          maximum: 5
+          description: Mean Opinion Score (음질)
+        wer:
+          type: number
+          minimum: 0
+          maximum: 100
+          description: Word Error Rate (%)
+        cer:
+          type: number
+          minimum: 0
+          maximum: 100
+          description: Character Error Rate (%)
+
+    SimilarityMetrics:
+      type: object
+      required: [overall, pause, speakingRate, pitch, energy]
+      properties:
+        overall:
+          type: number
+          minimum: 0
+          maximum: 100
+        pause:
+          type: number
+          minimum: 0
+          maximum: 100
+        speakingRate:
+          type: number
+          minimum: 0
+          maximum: 100
+        pitch:
+          type: number
+          minimum: 0
+          maximum: 100
+        energy:
+          type: number
+          minimum: 0
+          maximum: 100
+
+    # Error
+    ErrorResponse:
+      type: object
+      required: [status, message, timestamp]
+      properties:
+        status:
+          type: integer
+        message:
+          type: string
+        errors:
+          type: array
+          items:
+            type: string
+        timestamp:
+          type: string
+          format: date-time
+
+  responses:
+    BadRequest:
+      description: 잘못된 요청
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+    Unauthorized:
+      description: 인증 실패
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+    NotFound:
+      description: 리소스를 찾을 수 없음
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+    InternalServerError:
+      description: 서버 오류
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
